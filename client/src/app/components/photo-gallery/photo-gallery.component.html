@@ -1,0 +1,773 @@
+<div class="bg-white rounded-lg shadow-lg p-6">
+  <div class="flex justify-between items-center mb-4">
+    <h2 class="text-2xl font-semibold text-gray-800">Photo Gallery</h2>
+    <div class="flex items-center gap-3">
+      <!-- Group By Dropdown -->
+      <div class="relative">
+        <select 
+          [(ngModel)]="groupBy"
+          class="appearance-none bg-white border border-gray-300 rounded-lg px-4 py-2 pr-8 text-sm font-medium text-gray-700 hover:border-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 cursor-pointer">
+          <option value="none">No Grouping</option>
+          <option value="category">Group by Category</option>
+          <option value="album">Group by Album</option>
+        </select>
+      </div>
+      
+      <!-- Sort Dropdown -->
+      <div class="relative" [class.group]="groupBy !== 'none'">
+        <div class="relative">
+          <select 
+            [(ngModel)]="sortBy"
+            (change)="onSortChange()"
+            [disabled]="groupBy !== 'none'"
+            [class.opacity-50]="groupBy !== 'none'"
+            [class.cursor-not-allowed]="groupBy !== 'none'"
+            [class.cursor-pointer]="groupBy === 'none'"
+            class="appearance-none bg-white border border-gray-300 rounded-lg px-4 py-2 pr-8 text-sm font-medium text-gray-700 hover:border-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:hover:border-gray-300">
+            <option value="date">Sort by Date</option>
+            <option value="size">Sort by Size</option>
+            <option value="name">Sort by Name</option>
+          </select>
+          <button
+            (click)="toggleSortOrder()"
+            [disabled]="groupBy !== 'none'"
+            [class.opacity-50]="groupBy !== 'none'"
+            [class.cursor-not-allowed]="groupBy !== 'none'"
+            [class.cursor-pointer]="groupBy === 'none'"
+            class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-600 hover:text-gray-800 p-1 disabled:hover:text-gray-600">
+            <svg *ngIf="sortOrder === 'asc'" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7" />
+            </svg>
+            <svg *ngIf="sortOrder === 'desc'" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+            </svg>
+          </button>
+        </div>
+        <!-- Custom Tooltip (only when grouping is enabled) -->
+        <div 
+          *ngIf="groupBy !== 'none'"
+          class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-4 py-2 bg-gray-800 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none z-50 text-center"
+          style="min-width: 280px; max-width: 350px;">
+          When grouping is enabled, images are already sorted within each group
+          <div class="absolute top-full left-1/2 -translate-x-1/2 -mt-1">
+            <div class="border-4 border-transparent border-t-gray-800"></div>
+          </div>
+        </div>
+      </div>
+      
+      <!-- Filters Button -->
+      <button 
+        (click)="toggleFilters()"
+        class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center gap-2">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+        </svg>
+        Filters
+        <span *ngIf="selectedTags.length > 0 || selectedCategory || selectedAlbum || searchQuery" 
+              class="bg-white text-blue-600 rounded-full w-5 h-5 flex items-center justify-center text-xs font-bold">
+          {{ (selectedTags.length > 0 ? 1 : 0) + (selectedCategory ? 1 : 0) + (selectedAlbum ? 1 : 0) + (searchQuery ? 1 : 0) }}
+        </span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Filter Panel -->
+  <div *ngIf="showFilters" class="mb-6 p-4 bg-gray-50 rounded-lg border border-gray-200">
+    <!-- Search Bar -->
+    <div class="mb-4">
+      <label class="block text-sm font-medium text-gray-700 mb-2">Search</label>
+      <input 
+        type="text"
+        [(ngModel)]="searchQuery"
+        (input)="onSearchChange()"
+        placeholder="Search by filename..."
+        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+    </div>
+
+    <!-- Tags Filter -->
+    <div class="mb-4" *ngIf="availableTags.length > 0">
+      <label class="block text-sm font-medium text-gray-700 mb-2">Tags</label>
+      <div class="flex flex-wrap gap-2">
+        <button 
+          *ngFor="let tag of availableTags"
+          (click)="toggleTag(tag)"
+          [class.bg-blue-600]="isTagSelected(tag)"
+          [class.text-white]="isTagSelected(tag)"
+          [class.bg-gray-200]="!isTagSelected(tag)"
+          [class.text-gray-700]="!isTagSelected(tag)"
+          class="px-3 py-1 rounded-full text-sm font-medium hover:bg-blue-500 hover:text-white transition-colors">
+          {{ tag }}
+        </button>
+      </div>
+    </div>
+
+    <!-- Categories Filter -->
+    <div class="mb-4" *ngIf="availableCategories.length > 0">
+      <label class="block text-sm font-medium text-gray-700 mb-2">Categories</label>
+      <div class="flex flex-wrap gap-2">
+        <button 
+          *ngFor="let category of availableCategories"
+          (click)="setCategory(category)"
+          [class.bg-blue-600]="selectedCategory === category"
+          [class.text-white]="selectedCategory === category"
+          [class.bg-gray-200]="selectedCategory !== category"
+          [class.text-gray-700]="selectedCategory !== category"
+          class="px-3 py-1 rounded-full text-sm font-medium hover:bg-blue-500 hover:text-white transition-colors">
+          {{ category }}
+        </button>
+      </div>
+    </div>
+
+    <!-- Albums Filter -->
+    <div class="mb-4">
+      <div class="flex items-center justify-between mb-2">
+        <label class="block text-sm font-medium text-gray-700">Albums</label>
+        <button 
+          (click)="showCreateAlbumForm = !showCreateAlbumForm"
+          class="px-3 py-1 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors text-sm font-medium flex items-center gap-1">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+          </svg>
+          Create Album
+        </button>
+      </div>
+      
+      <!-- Create Album Form -->
+      <div *ngIf="showCreateAlbumForm" class="mb-3 p-3 bg-purple-50 rounded-lg border border-purple-200">
+        <div class="flex gap-2">
+          <input 
+            type="text"
+            [(ngModel)]="newAlbumName"
+            (keyup.enter)="createAlbum()"
+            placeholder="Enter album name..."
+            class="flex-1 px-3 py-2 border border-purple-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 text-sm">
+          <button 
+            (click)="createAlbum()"
+            [disabled]="!newAlbumName.trim()"
+            class="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors text-sm font-medium">
+            Create
+          </button>
+          <button 
+            (click)="showCreateAlbumForm = false; newAlbumName = ''"
+            class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors text-sm font-medium">
+            Cancel
+          </button>
+        </div>
+      </div>
+      
+      <!-- Albums List -->
+      <div *ngIf="availableAlbums.length > 0" class="flex flex-wrap gap-2">
+        <button 
+          *ngFor="let album of availableAlbums"
+          (click)="setAlbum(album)"
+          [class.bg-blue-600]="selectedAlbum === album"
+          [class.text-white]="selectedAlbum === album"
+          [class.bg-gray-200]="selectedAlbum !== album"
+          [class.text-gray-700]="selectedAlbum !== album"
+          class="px-3 py-1 rounded-full text-sm font-medium hover:bg-blue-500 hover:text-white transition-colors">
+          {{ album }}
+        </button>
+      </div>
+      <p *ngIf="availableAlbums.length === 0" class="text-sm text-gray-500">No albums yet. Create one above!</p>
+    </div>
+    
+    <!-- Selection Mode Controls -->
+    <div class="mb-4 p-3 bg-blue-50 rounded-lg border border-blue-200" *ngIf="isSelectionMode">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <span class="text-sm font-medium text-gray-700">
+            {{ selectedPhotoIds.size }} photo{{ selectedPhotoIds.size !== 1 ? 's' : '' }} selected
+          </span>
+          <button 
+            (click)="selectedPhotoIds.clear()"
+            class="px-3 py-1 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors text-sm">
+            Clear Selection
+          </button>
+        </div>
+        <div class="flex gap-2">
+          <select 
+            #albumSelect
+            class="px-3 py-1 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
+            [disabled]="selectedPhotoIds.size === 0 || availableAlbums.length === 0"
+            (change)="assignSelectedPhotosToAlbum(albumSelect.value)">
+            <option value="">Assign to Album...</option>
+            <option *ngFor="let album of availableAlbums" [value]="album">{{ album }}</option>
+          </select>
+          <button 
+            (click)="isSelectionMode = false; selectedPhotoIds.clear()"
+            class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors text-sm font-medium">
+            Done
+          </button>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Toggle Selection Mode -->
+    <div class="mb-4">
+      <button 
+        (click)="toggleSelectionMode()"
+        [class.bg-green-600]="isSelectionMode"
+        [class.text-white]="isSelectionMode"
+        [class.bg-gray-200]="!isSelectionMode"
+        [class.text-gray-700]="!isSelectionMode"
+        class="px-4 py-2 rounded-lg hover:bg-green-500 hover:text-white transition-colors text-sm font-medium flex items-center gap-2">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        {{ isSelectionMode ? 'Exit Selection Mode' : 'Select Photos' }}
+      </button>
+    </div>
+
+    <!-- Clear Filters -->
+    <div class="flex justify-end">
+      <button 
+        (click)="clearFilters()"
+        class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors text-sm font-medium">
+        Clear All Filters
+      </button>
+    </div>
+
+    <!-- Active Filters Display -->
+    <div *ngIf="selectedTags.length > 0 || selectedCategory || selectedAlbum || searchQuery" class="mt-4 pt-4 border-t border-gray-300">
+      <p class="text-sm font-medium text-gray-700 mb-2">Active Filters:</p>
+      <div class="flex flex-wrap gap-2">
+        <span *ngFor="let tag of selectedTags" class="px-2 py-1 bg-blue-100 text-blue-800 rounded text-xs">
+          Tag: {{ tag }}
+        </span>
+        <span *ngIf="selectedCategory" class="px-2 py-1 bg-blue-100 text-blue-800 rounded text-xs">
+          Category: {{ selectedCategory }}
+        </span>
+        <span *ngIf="selectedAlbum" class="px-2 py-1 bg-blue-100 text-blue-800 rounded text-xs">
+          Album: {{ selectedAlbum }}
+        </span>
+        <span *ngIf="searchQuery" class="px-2 py-1 bg-blue-100 text-blue-800 rounded text-xs">
+          Search: {{ searchQuery }}
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Results Count -->
+  <div *ngIf="!loading && (selectedTags.length > 0 || selectedCategory || selectedAlbum || searchQuery)" class="mb-4">
+    <p class="text-sm text-gray-600">
+      Showing <strong>{{ photos.length }}</strong> photo(s)
+    </p>
+  </div>
+  
+  <div *ngIf="loading" class="text-center py-8">
+    <div class="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+    <p class="mt-2 text-gray-600">Loading photos...</p>
+  </div>
+
+  <div *ngIf="!loading && photos.length === 0" class="text-center py-8">
+    <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+    </svg>
+    <p class="mt-2 text-gray-600">No photos yet. Upload some photos to get started!</p>
+  </div>
+
+  <!-- Grouped View -->
+  <div *ngIf="!loading && photos.length > 0 && groupBy !== 'none'" class="space-y-8">
+    <div *ngFor="let group of groupedPhotos" class="space-y-4">
+      <!-- Section Header -->
+      <div class="flex items-center gap-3 pb-2 border-b-2 border-gray-300">
+        <span class="text-2xl">{{ getGroupIcon(group.groupName) }}</span>
+        <h3 class="text-xl font-bold text-gray-800">{{ group.groupName }}:</h3>
+        <span class="text-sm text-gray-500">({{ group.photos.length }} photo{{ group.photos.length !== 1 ? 's' : '' }})</span>
+      </div>
+      
+      <!-- Photos Grid for this Group -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+        <div 
+          *ngFor="let photo of group.photos; trackBy: trackByPhotoId" 
+          class="relative group bg-white rounded-lg overflow-hidden hover:shadow-lg transition-shadow border border-gray-200"
+          [class.cursor-pointer]="!isSelectionMode"
+          [class.cursor-default]="isSelectionMode"
+          [class.border-blue-500]="isSelectionMode && isPhotoSelected(photo)"
+          [class.border-2]="isSelectionMode && isPhotoSelected(photo)"
+          (click)="!isSelectionMode && openModal(photo)">
+          
+          <!-- Selection Checkbox -->
+          <div *ngIf="isSelectionMode" class="absolute top-2 left-2 z-20">
+            <input 
+              type="checkbox"
+              [checked]="isPhotoSelected(photo)"
+              (click)="$event.stopPropagation(); togglePhotoSelection(photo)"
+              class="w-5 h-5 text-blue-600 border-gray-300 rounded focus:ring-blue-500 cursor-pointer">
+          </div>
+      <!-- Image Container with Placeholder -->
+      <div class="relative w-full h-32 bg-gradient-to-br from-gray-200 via-gray-300 to-gray-200 overflow-hidden rounded-lg">
+        <!-- Loading Placeholder/Skeleton -->
+        <div 
+          *ngIf="isImageLoading(photo)"
+          class="absolute inset-0 flex items-center justify-center">
+          <div class="w-full h-full relative">
+            <!-- Animated Skeleton -->
+            <div class="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent animate-shimmer"></div>
+            <!-- Loading Spinner -->
+            <div class="absolute inset-0 flex items-center justify-center">
+              <div class="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
+            </div>
+          </div>
+        </div>
+        
+        <!-- Actual Image -->
+        <img 
+          [src]="'http://localhost:3000' + photo.path" 
+          [alt]="photo.originalName"
+          loading="lazy"
+          (load)="onImageLoad(photo)"
+          (error)="onImageError(photo)"
+          [class.opacity-0]="isImageLoading(photo)"
+          [class.opacity-100]="!isImageLoading(photo)"
+          class="w-full h-32 object-cover transition-opacity duration-300 rounded-lg">
+        
+        <!-- Delete Icon - Top Right Corner -->
+        <button 
+          (click)="deletePhoto(photo, $event)"
+          class="absolute top-2 right-2 z-10 bg-red-600 text-white p-2 rounded-full hover:bg-red-700 transition-colors shadow-lg opacity-0 group-hover:opacity-100"
+          title="Delete photo">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+          </svg>
+        </button>
+
+        <!-- Category Badge (only show if different from album) -->
+        <div *ngIf="photo.category && photo.category !== photo.album" class="absolute top-2 left-2 z-10">
+          <span class="px-2 py-1 bg-green-600 text-white text-xs font-semibold rounded shadow-lg flex items-center gap-1">
+            <span class="text-[10px]">{{ getCategoryIcon(photo.category) }}</span>
+            {{ photo.category }}
+          </span>
+        </div>
+
+        <!-- Album Badge -->
+        <div *ngIf="photo.album" class="absolute top-2 left-2 z-10" [style.top.px]="(photo.category && photo.category !== photo.album) ? 34 : 8">
+          <span class="px-2 py-1 bg-purple-600 text-white text-xs font-semibold rounded shadow-lg">
+            {{ photo.album }}
+          </span>
+        </div>
+        
+        <!-- Combined Category/Album Badge (when they're the same) -->
+        <div *ngIf="photo.category && photo.category === photo.album" class="absolute top-2 left-2 z-10">
+          <span class="px-2 py-1 bg-gradient-to-r from-green-600 to-purple-600 text-white text-xs font-semibold rounded shadow-lg flex items-center gap-1">
+            <span class="text-[10px]">{{ getCategoryIcon(photo.category) }}</span>
+            {{ photo.category }}
+          </span>
+        </div>
+      </div>
+      
+      <div class="p-2 bg-white">
+        <p class="text-sm text-gray-700 truncate" [title]="photo.originalName">{{ photo.originalName }}</p>
+        <p class="text-xs text-gray-500">{{ formatFileSize(photo.size) }}</p>
+      </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ungrouped View (when groupBy is 'none') -->
+  <div *ngIf="!loading && photos.length > 0 && groupBy === 'none'" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+    <div 
+      *ngFor="let photo of photos; trackBy: trackByPhotoId" 
+      class="relative group bg-white rounded-lg overflow-hidden hover:shadow-lg transition-shadow border border-gray-200"
+      [class.cursor-pointer]="!isSelectionMode"
+      [class.cursor-default]="isSelectionMode"
+      [class.border-blue-500]="isSelectionMode && isPhotoSelected(photo)"
+      [class.border-2]="isSelectionMode && isPhotoSelected(photo)"
+      (click)="!isSelectionMode && openModal(photo)">
+      
+      <!-- Selection Checkbox -->
+      <div *ngIf="isSelectionMode" class="absolute top-2 left-2 z-20">
+        <input 
+          type="checkbox"
+          [checked]="isPhotoSelected(photo)"
+          (click)="$event.stopPropagation(); togglePhotoSelection(photo)"
+          class="w-5 h-5 text-blue-600 border-gray-300 rounded focus:ring-blue-500 cursor-pointer">
+      </div>
+      <!-- Image Container with Placeholder -->
+      <div class="relative w-full h-32 bg-gradient-to-br from-gray-200 via-gray-300 to-gray-200 overflow-hidden rounded-lg">
+        <!-- Loading Placeholder/Skeleton -->
+        <div 
+          *ngIf="isImageLoading(photo)"
+          class="absolute inset-0 flex items-center justify-center">
+          <div class="w-full h-full relative">
+            <!-- Animated Skeleton -->
+            <div class="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent animate-shimmer"></div>
+            <!-- Loading Spinner -->
+            <div class="absolute inset-0 flex items-center justify-center">
+              <div class="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
+            </div>
+          </div>
+        </div>
+        
+        <!-- Actual Image -->
+      <img 
+        [src]="'http://localhost:3000' + photo.path" 
+        [alt]="photo.originalName"
+          loading="lazy"
+          (load)="onImageLoad(photo)"
+          (error)="onImageError(photo)"
+          [class.opacity-0]="isImageLoading(photo)"
+          [class.opacity-100]="!isImageLoading(photo)"
+          class="w-full h-32 object-cover transition-opacity duration-300 rounded-lg">
+        
+        <!-- Delete Icon - Top Right Corner -->
+        <button 
+          (click)="deletePhoto(photo, $event)"
+          class="absolute top-2 right-2 z-10 bg-red-600 text-white p-2 rounded-full hover:bg-red-700 transition-colors shadow-lg opacity-0 group-hover:opacity-100"
+          title="Delete photo">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+          </svg>
+        </button>
+
+        <!-- Category Badge (only show if different from album) -->
+        <div *ngIf="photo.category && photo.category !== photo.album" class="absolute top-2 left-2 z-10">
+          <span class="px-2 py-1 bg-green-600 text-white text-xs font-semibold rounded shadow-lg flex items-center gap-1">
+            <span class="text-[10px]">{{ getCategoryIcon(photo.category) }}</span>
+            {{ photo.category }}
+          </span>
+        </div>
+
+        <!-- Album Badge -->
+        <div *ngIf="photo.album" class="absolute top-2 left-2 z-10" [style.top.px]="(photo.category && photo.category !== photo.album) ? 34 : 8">
+          <span class="px-2 py-1 bg-purple-600 text-white text-xs font-semibold rounded shadow-lg">
+            {{ photo.album }}
+          </span>
+        </div>
+        
+        <!-- Combined Category/Album Badge (when they're the same) -->
+        <div *ngIf="photo.category && photo.category === photo.album" class="absolute top-2 left-2 z-10">
+          <span class="px-2 py-1 bg-gradient-to-r from-green-600 to-purple-600 text-white text-xs font-semibold rounded shadow-lg flex items-center gap-1">
+            <span class="text-[10px]">{{ getCategoryIcon(photo.category) }}</span>
+            {{ photo.category }}
+          </span>
+        </div>
+      </div>
+      
+      <div class="p-2 bg-white">
+        <p class="text-sm text-gray-700 truncate" [title]="photo.originalName">{{ photo.originalName }}</p>
+        <p class="text-xs text-gray-500">{{ formatFileSize(photo.size) }}</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lightbox Modal -->
+  <div 
+    *ngIf="showModal && selectedPhoto" 
+    class="fixed inset-0 bg-black bg-opacity-90 flex items-center justify-center z-50"
+    (click)="closeModal()">
+    
+    <!-- Close Button -->
+    <button 
+      (click)="closeModal()"
+      class="absolute top-4 right-4 z-50 text-white hover:text-gray-300 text-3xl font-bold bg-black/50 rounded-full w-10 h-10 flex items-center justify-center transition-colors">
+      ×
+    </button>
+
+    <!-- Previous Button -->
+    <button 
+      *ngIf="canGoPrevious()"
+      (click)="previousPhoto(); $event.stopPropagation()"
+      class="absolute left-4 top-1/2 -translate-y-1/2 z-50 text-white hover:text-gray-300 bg-black/50 rounded-full w-12 h-12 flex items-center justify-center transition-colors">
+      <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+      </svg>
+    </button>
+
+    <!-- Next Button -->
+    <button 
+      *ngIf="canGoNext()"
+      (click)="nextPhoto(); $event.stopPropagation()"
+      class="absolute right-4 top-1/2 -translate-y-1/2 z-50 text-white hover:text-gray-300 bg-black/50 rounded-full w-12 h-12 flex items-center justify-center transition-colors">
+      <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+      </svg>
+    </button>
+
+    <!-- Zoom Controls -->
+    <div 
+      class="absolute bottom-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 bg-black/50 rounded-lg px-4 py-2"
+      (click)="$event.stopPropagation()">
+      <button 
+        (click)="zoomOut()"
+        class="text-white hover:text-gray-300 w-8 h-8 flex items-center justify-center transition-colors"
+        [disabled]="zoomLevel <= minZoom">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM13 10H7" />
+        </svg>
+      </button>
+      <span class="text-white text-sm min-w-[60px] text-center">{{ getZoomPercentage() }}%</span>
+      <button 
+        (click)="zoomIn()"
+        class="text-white hover:text-gray-300 w-8 h-8 flex items-center justify-center transition-colors"
+        [disabled]="zoomLevel >= maxZoom">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v6m3-3H7" />
+        </svg>
+      </button>
+        <button 
+        (click)="resetZoom()"
+        class="text-white hover:text-gray-300 text-xs px-2 py-1 transition-colors"
+        [disabled]="zoomLevel === 1">
+        Reset
+        </button>
+    </div>
+
+    <!-- Image Container -->
+    <div 
+      class="lightbox-image-container relative w-full h-full flex items-center justify-center overflow-hidden cursor-move bg-gray-900"
+      (wheel)="onWheel($event)"
+      (mousedown)="startDrag($event)"
+      (mousemove)="onDrag($event)"
+      (mouseup)="endDrag()"
+      (mouseleave)="endDrag()"
+      (touchstart)="onTouchStart($event)"
+      (touchmove)="onTouchMove($event)"
+      (touchend)="onTouchEnd()"
+      (click)="$event.stopPropagation()">
+      
+      <!-- Loading Placeholder -->
+      <div 
+        *ngIf="modalImageLoading"
+        class="absolute inset-0 flex items-center justify-center bg-gray-900">
+        <div class="relative w-full h-full">
+          <div class="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent animate-shimmer"></div>
+          <div class="absolute inset-0 flex items-center justify-center">
+            <div class="w-12 h-12 border-4 border-white border-t-transparent rounded-full animate-spin"></div>
+          </div>
+        </div>
+      </div>
+      
+      <!-- Image Wrapper with Background -->
+      <div class="relative inline-block bg-white/95 p-2 rounded-lg shadow-2xl">
+        <!-- Zoomable Image -->
+        <img 
+          [src]="'http://localhost:3000' + selectedPhoto.path" 
+          [alt]="selectedPhoto.originalName"
+          loading="eager"
+          (load)="onModalImageLoad()"
+          (loadstart)="onModalImageStartLoad()"
+          [style.transform]="getImageTransform()"
+          [style.transform-origin]="'center center'"
+          [class.opacity-0]="modalImageLoading"
+          [class.opacity-100]="!modalImageLoading"
+          [class.cursor-grab]="zoomLevel > 1 && !isDragging"
+          [class.cursor-grabbing]="isDragging"
+          class="max-w-[90vw] max-h-[90vh] object-contain transition-opacity duration-300 select-none block"
+          draggable="false"
+          style="transition: transform 0.1s ease-out;">
+      </div>
+    </div>
+
+    <!-- Image Info Panel -->
+    <div 
+      class="absolute bottom-4 right-4 z-50 rounded-lg shadow-xl max-w-sm overflow-hidden transition-all duration-300 bg-slate-800 bg-opacity-95"
+      (click)="$event.stopPropagation()">
+      
+      <!-- Panel Header with Toggle -->
+      <div class="bg-slate-700 bg-opacity-90 px-4 py-2 flex items-center justify-between border-b border-slate-600 border-opacity-50">
+        <div class="flex-1 min-w-0">
+          <p class="font-semibold text-white truncate text-sm">{{ selectedPhoto.originalName }}</p>
+          <p class="text-xs text-gray-400 truncate">{{ selectedPhoto.filename }}</p>
+        </div>
+        <button
+          (click)="toggleLightboxDataPanel()"
+          class="ml-3 text-gray-300 hover:text-white transition-colors p-1 rounded hover:bg-slate-600/50"
+          [title]="lightboxDataPanelOpen ? 'Collapse panel' : 'Expand panel'">
+          <svg 
+            class="w-5 h-5 transition-transform duration-300"
+            [class.rotate-180]="!lightboxDataPanelOpen"
+            fill="none" 
+            stroke="currentColor" 
+            viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Panel Content (Collapsible) -->
+      <div 
+        class="px-4 py-3 text-white text-sm bg-slate-800 bg-opacity-95 backdrop-blur-sm transition-all duration-300 overflow-hidden"
+        [style.max-height]="lightboxDataPanelOpen ? '600px' : '0'"
+        [style.opacity]="lightboxDataPanelOpen ? '1' : '0'"
+        [style.padding-top]="lightboxDataPanelOpen ? '0.75rem' : '0'"
+        [style.padding-bottom]="lightboxDataPanelOpen ? '0.75rem' : '0'">
+        <div class="space-y-3" *ngIf="lightboxDataPanelOpen">
+        
+        <!-- Tags Display with Editing -->
+        <div class="border-t border-white/20 pt-2">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-gray-300 font-medium">Tags:</span>
+            <button 
+              *ngIf="!editingTagsInLightbox"
+              (click)="startEditingTagsInLightbox()"
+              class="text-xs text-blue-400 hover:text-blue-300 transition-colors">
+              Edit
+            </button>
+            <button 
+              *ngIf="editingTagsInLightbox"
+              (click)="stopEditingTagsInLightbox()"
+              class="text-xs text-gray-400 hover:text-gray-300 transition-colors">
+              Done
+            </button>
+          </div>
+          <div class="flex flex-wrap gap-1 mb-2" *ngIf="getAllTags(selectedPhoto).length > 0 || editingTagsInLightbox">
+            <span 
+              *ngFor="let tag of getAllTags(selectedPhoto)"
+              [class.bg-blue-600]="!isAutoTag(selectedPhoto, tag)"
+              [class.bg-purple-600]="isAutoTag(selectedPhoto, tag)"
+              class="px-2 py-1 text-white rounded text-xs flex items-center gap-1"
+              [title]="isAutoTag(selectedPhoto, tag) ? 'Auto-generated tag' : 'User tag'">
+              <span class="text-[10px]">{{ getTagIcon(tag) }}</span>
+              {{ tag }}
+              <span *ngIf="isAutoTag(selectedPhoto, tag)" class="text-purple-200 text-[10px]" [title]="'Auto-generated'">
+                🤖
+              </span>
+              <button 
+                *ngIf="editingTagsInLightbox"
+                (click)="removeTagInLightbox(tag)"
+                class="ml-1 text-white/70 hover:text-white text-xs font-bold">
+                ×
+              </button>
+            </span>
+            <span *ngIf="getAllTags(selectedPhoto).length === 0 && !editingTagsInLightbox" class="text-xs text-gray-400">No tags</span>
+          </div>
+          <div *ngIf="editingTagsInLightbox" class="flex gap-1 mt-2">
+            <input 
+              type="text"
+              [(ngModel)]="newTagInLightbox"
+              (keyup.enter)="addTagInLightbox()"
+              placeholder="Add tag..."
+              class="flex-1 px-2 py-1 bg-gray-700 text-white rounded text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 border border-gray-600">
+            <button 
+              (click)="addTagInLightbox()"
+              class="px-3 py-1 bg-blue-600 text-white rounded text-xs hover:bg-blue-700 transition-colors">
+              Add
+            </button>
+          </div>
+          <p *ngIf="selectedPhoto.autoTags && selectedPhoto.autoTags.length > 0" class="text-xs text-gray-400 mt-1">
+            🤖 Auto-generated tags
+          </p>
+        </div>
+
+        <!-- Category Display with Editing -->
+        <div class="border-t border-white/20 pt-2">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-gray-300 font-medium">Category:</span>
+            <button 
+              *ngIf="!editingCategoryInLightbox"
+              (click)="startEditingCategoryInLightbox()"
+              class="text-xs text-blue-400 hover:text-blue-300 transition-colors">
+              Edit
+            </button>
+            <button 
+              *ngIf="editingCategoryInLightbox"
+              (click)="stopEditingCategoryInLightbox()"
+              class="text-xs text-gray-400 hover:text-gray-300 transition-colors">
+              Done
+            </button>
+          </div>
+          <div *ngIf="!editingCategoryInLightbox">
+            <span *ngIf="selectedPhoto.category" class="px-2 py-1 bg-green-600 text-white rounded text-xs flex items-center gap-1">
+              <span class="text-[10px]">{{ getCategoryIcon(selectedPhoto.category) }}</span>
+              {{ selectedPhoto.category }}
+            </span>
+            <span *ngIf="!selectedPhoto.category" class="text-xs text-gray-400">None</span>
+          </div>
+          <div *ngIf="editingCategoryInLightbox" class="space-y-2">
+            <input 
+              type="text"
+              [(ngModel)]="newCategoryInLightbox"
+              (keyup.enter)="updateCategoryInLightbox()"
+              placeholder="Category..."
+              class="w-full px-2 py-1 bg-gray-700 text-white rounded text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 border border-gray-600">
+            <div class="flex flex-wrap gap-1">
+              <button 
+                *ngFor="let cat of availableCategories"
+                (click)="updateCategoryInLightbox(cat)"
+                class="px-2 py-1 bg-green-600 text-white rounded text-xs hover:bg-green-700 transition-colors flex items-center gap-1">
+                <span class="text-[10px]">{{ getCategoryIcon(cat) }}</span>
+                {{ cat }}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Album Display with Editing -->
+        <div class="border-t border-white/20 pt-2">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-gray-300 font-medium">Album:</span>
+            <button 
+              *ngIf="!editingAlbumInLightbox"
+              (click)="startEditingAlbumInLightbox()"
+              class="text-xs text-blue-400 hover:text-blue-300 transition-colors">
+              Edit
+            </button>
+            <button 
+              *ngIf="editingAlbumInLightbox"
+              (click)="stopEditingAlbumInLightbox()"
+              class="text-xs text-gray-400 hover:text-gray-300 transition-colors">
+              Done
+            </button>
+          </div>
+          <div *ngIf="!editingAlbumInLightbox">
+            <span *ngIf="selectedPhoto.album" class="px-2 py-1 bg-purple-600 text-white rounded text-xs">
+              {{ selectedPhoto.album }}
+            </span>
+            <span *ngIf="!selectedPhoto.album" class="text-xs text-gray-400">None</span>
+          </div>
+          <div *ngIf="editingAlbumInLightbox" class="space-y-2">
+            <input 
+              type="text"
+              [(ngModel)]="newAlbumInLightbox"
+              (keyup.enter)="updateAlbumInLightbox()"
+              placeholder="Album..."
+              class="w-full px-2 py-1 bg-gray-700 text-white rounded text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 border border-gray-600">
+            <div class="flex flex-wrap gap-1">
+              <button 
+                *ngFor="let alb of availableAlbums"
+                (click)="updateAlbumInLightbox(alb)"
+                class="px-2 py-1 bg-purple-600 text-white rounded text-xs hover:bg-purple-700 transition-colors">
+                {{ alb }}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- File Info -->
+        <div class="border-t border-white/20 pt-2 space-y-1.5">
+          <div class="flex justify-between items-center">
+            <span class="text-gray-300 font-medium">File Size:</span>
+            <span class="text-white">{{ formatFileSize(selectedPhoto.size) }}</span>
+          </div>
+          <div class="flex justify-between items-center">
+            <span class="text-gray-300 font-medium">File Type:</span>
+            <span class="text-white">{{ selectedPhoto.mimetype }}</span>
+          </div>
+          <div class="flex justify-between items-center">
+            <span class="text-gray-300 font-medium">Uploaded:</span>
+            <span class="text-white text-xs" [title]="formatDateFull(selectedPhoto.uploadedAt)">{{ formatDate(selectedPhoto.uploadedAt) }}</span>
+          </div>
+        </div>
+        
+        <div class="border-t border-white/20 pt-2">
+          <button 
+            (click)="deletePhoto(selectedPhoto, $event)"
+            class="w-full bg-red-600 text-white px-3 py-2 rounded text-sm hover:bg-red-700 transition-colors font-medium">
+            Delete Photo
+          </button>
+        </div>
+      </div>
+      </div>
+    </div>
+
+    <!-- Navigation Info -->
+    <div 
+      *ngIf="photos.length > 1"
+      class="absolute top-4 left-1/2 -translate-x-1/2 z-50 bg-black/50 rounded-lg px-4 py-2 text-white text-sm"
+      (click)="$event.stopPropagation()">
+      {{ selectedPhotoIndex + 1 }} / {{ photos.length }}
+    </div>
+  </div>
+</div>

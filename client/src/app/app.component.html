@@ -1,0 +1,24 @@
+<div class="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
+  <!-- Sticky Header -->
+  <header class="sticky top-0 z-50 bg-gradient-to-r from-blue-600 via-purple-600 to-indigo-600 shadow-xl">
+    <div class="container mx-auto px-4 py-6">
+      <div class="text-center">
+        <h1 class="text-4xl font-bold text-white mb-2 drop-shadow-lg">{{ title }}</h1>
+        <p class="text-blue-100 text-lg">Upload and manage your photos quickly</p>
+      </div>
+    </div>
+  </header>
+
+  <!-- Scrollable Content -->
+  <div class="container mx-auto px-4 py-8">
+    <div class="max-w-6xl mx-auto">
+      <!-- Upload and Processing Queue Side by Side -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8 items-stretch">
+        <app-photo-upload></app-photo-upload>
+        <app-processing-queue></app-processing-queue>
+      </div>
+      <app-photo-gallery></app-photo-gallery>
+    </div>
+  </div>
+</div>
+

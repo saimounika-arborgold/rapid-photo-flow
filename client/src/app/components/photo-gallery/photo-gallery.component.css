@@ -1,0 +1,46 @@
+/* Shimmer animation for loading placeholders */
+@keyframes shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.animate-shimmer {
+  animation: shimmer 2s infinite;
+}
+
+/* Smooth image transitions */
+img {
+  image-rendering: -webkit-optimize-contrast;
+  image-rendering: crisp-edges;
+}
+
+/* Loading placeholder styles */
+.image-placeholder {
+  background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+}
+
+/* Lightbox zoom and pan styles */
+.lightbox-image {
+  transition: transform 0.1s ease-out;
+  will-change: transform;
+}
+
+.lightbox-image.dragging {
+  transition: none;
+  cursor: grabbing !important;
+}
+
+/* Smooth zoom transitions */
+.lightbox-container {
+  user-select: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+}
+
